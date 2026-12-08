@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Homelab Guide</title>
+<meta name="description" content="How one Hyper-V host runs a segmented network, game servers, a helpdesk and RMM stack, an AI ticket broker and a custom admin panel, and what broke along the way.">
+<meta property="og:title" content="Homelab Guide: one host, twelve VLANs, a lot of automation">
+<meta property="og:description" content="A tour of a homelab built and run with Claude Code: network design, game servers, a custom admin panel, a work stack with an AI ticket broker, and the lessons learned.">
+<meta property="og:image" content="assets/network-linkedin.png">
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --panel2: #f0f2f5; --line: #dde1e6; --text: #1b1f24;
+    --muted: #5f6b7a; --accent: #1f6feb; --accent-bg: #e8f0fe; --link: #0b62c4; --code-bg: #eef0f3;
+    --ok: #1f883d; --warn: #9a6700;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0e1116; --panel: #161b22; --panel2: #1c232d; --line: #2a323d; --text: #e6edf3;
+      --muted: #8b97a6; --accent: #58a6ff; --accent-bg: #13233a; --link: #6cb6ff; --code-bg: #222a35;
+      --ok: #3fb950; --warn: #d29922;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0e1116; --panel: #161b22; --panel2: #1c232d; --line: #2a323d; --text: #e6edf3;
+    --muted: #8b97a6; --accent: #58a6ff; --accent-bg: #13233a; --link: #6cb6ff; --code-bg: #222a35;
+    --ok: #3fb950; --warn: #d29922;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--link); }
+  code, kbd { font: .88em ui-monospace, SFMono-Regular, Consolas, monospace; background: var(--code-bg);
+              padding: .1em .35em; border-radius: 5px; }
+  .layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); max-width: 1240px; margin: 0 auto; }
+  nav.side { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto;
+             padding: 28px 18px; border-right: 1px solid var(--line); }
+  nav.side .brand { font-weight: 700; font-size: 1.15rem; margin-bottom: 18px; }
+  nav.side .brand span { color: var(--accent); }
+  nav.side h4 { margin: 18px 0 6px; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  nav.side a { display: block; padding: 3px 8px; margin: 0 -8px; border-radius: 6px; color: var(--text);
+               text-decoration: none; font-size: .93rem; }
+  nav.side a:hover { background: var(--panel2); }
+  main { padding: 28px 40px 80px; min-width: 0; }
+  header.hero { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 28px 30px; }
+  header.hero h1 { margin: 0 0 6px; font-size: 2rem; line-height: 1.2; }
+  header.hero h1 span { color: var(--accent); }
+  header.hero p { margin: 6px 0; color: var(--muted); max-width: 72ch; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .chip { display: inline-block; background: var(--accent-bg); color: var(--accent); border-radius: 999px;
+          padding: 4px 12px; font-size: .88rem; font-weight: 600; text-decoration: none; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px; margin-top: 18px; }
+  .stat { background: var(--panel2); border-radius: 10px; padding: 10px 14px; }
+  .stat b { display: block; font-size: 1.45rem; line-height: 1.2; }
+  .stat span { color: var(--muted); font-size: .85rem; }
+  section { margin-top: 48px; }
+  h2 { font-size: 1.5rem; margin: 0 0 4px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 1.12rem; margin: 26px 0 6px; }
+  p, li { max-width: 80ch; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin: 14px 0; }
+  .tip, .note { border-left: 4px solid var(--accent); background: var(--accent-bg); border-radius: 8px;
+                padding: 10px 14px; margin: 14px 0; max-width: 82ch; }
+  .note { border-left-color: var(--muted); background: var(--panel2); }
+  .tip b:first-child, .note b:first-child { display: block; margin-bottom: 2px; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: .94rem; background: var(--panel);
+          border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--panel2); font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  tr:last-child td { border-bottom: 0; }
+  .table-wrap { overflow-x: auto; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; }
+  .grid2 .card { margin: 0; }
+  .card h4 { margin: 0 0 4px; font-size: 1rem; }
+  .card p { margin: 4px 0; color: var(--muted); font-size: .94rem; }
+  figure { margin: 16px 0; }
+  figure img { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); background: #0d1117; display: block; }
+  figcaption { color: var(--muted); font-size: .88rem; margin-top: 6px; }
+  .story { border-left: 3px solid var(--line); padding: 2px 0 2px 14px; margin: 18px 0; }
+  .story h4 { margin: 0 0 4px; }
+  .story p { margin: 4px 0; }
+  .story .fix { color: var(--ok); font-weight: 600; }
+  footer { margin-top: 60px; color: var(--muted); font-size: .85rem; border-top: 1px solid var(--line); padding-top: 14px; }
+  .theme { position: fixed; right: 16px; bottom: 16px; border: 1px solid var(--line); background: var(--panel);
+           color: var(--text); border-radius: 999px; padding: 6px 12px; cursor: pointer; font: inherit; font-size: .85rem; }
+  @media (max-width: 860px) {
+    .layout { display: block; }
+    nav.side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 16px; }
+    nav.side .links { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+    nav.side h4 { width: 100%; margin: 10px 0 2px; }
+    nav.side a { margin: 0; padding: 2px 0; }
+    main { padding: 18px 16px 60px; }
+    header.hero { padding: 20px 18px; }
+    header.hero h1 { font-size: 1.6rem; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="side" aria-label="Contents">
+  <div class="brand">Homelab <span>guide</span></div>
+  <div class="links">
+    <h4>Overview</h4>
+    <a href="#glance">At a glance</a>
+    <a href="#diagram">The network diagram</a>
+    <a href="#principles">How it's run</a>
+    <h4>Infrastructure</h4>
+    <a href="#hardware">Hardware</a>
+    <a href="#network">Network and firewall</a>
+    <a href="#wifi">Wi-Fi: guests and kids</a>
+    <a href="#vms">Virtual machines</a>
+    <a href="#edge">The edge proxy</a>
+    <h4>What runs on it</h4>
+    <a href="#games">Game servers</a>
+    <a href="#panel">The admin panel</a>
+    <a href="#work">The work stack</a>
+    <a href="#broker">The AI ticket broker</a>
+    <a href="#lab">The test lab</a>
+    <h4>Operations</h4>
+    <a href="#automation">Automation</a>
+    <a href="#monitoring">Monitoring and alerting</a>
+    <a href="#backups">Backups</a>
+    <h4>Lessons</h4>
+    <a href="#stories">What broke, and why</a>
+    <a href="#claude">Built with Claude Code</a>
+    <a href="#more">More to read</a>
+  </div>
+</nav>
+
+<main>
+<header class="hero">
+  <h1>One host, twelve VLANs, <span>a lot of automation</span></h1>
+  <p>This is a tour of my homelab: a single Hyper-V server that runs a segmented home network's services, a
+     community of game servers, a small IT business's helpdesk and remote-management stack, an AI assistant that
+     drafts ticket replies but can't change anything without a human's approval, and a custom admin panel that ties
+     it all together.</p>
+  <p>It was rebuilt from a sprawl of eighteen ad-hoc VMs into a handful of purpose-built ones, and it has been run
+     since then with <a href="#claude">Claude Code</a> as the operator: every change made through it, written down,
+     and checked. Addresses, names and other specifics are left out on purpose.</p>
+  <div class="chips">
+    <a class="chip" href="#diagram">See the diagram</a>
+    <a class="chip" href="#panel">The admin panel</a>
+    <a class="chip" href="#broker">AI with guardrails</a>
+    <a class="chip" href="#stories">War stories</a>
+  </div>
+  <div class="stats" id="glance">
+    <div class="stat"><b>1</b><span>physical server</span></div>
+    <div class="stat"><b>17</b><span>virtual machines</span></div>
+    <div class="stat"><b>12</b><span>VLANs</span></div>
+    <div class="stat"><b>~70</b><span>containers</span></div>
+    <div class="stat"><b>11</b><span>game servers</span></div>
+    <div class="stat"><b>30+</b><span>uptime monitors</span></div>
+  </div>
+</header>
+
+<section id="diagram">
+  <h2>The network diagram</h2>
+  <p>The admin panel draws this diagram from an inventory file and re-probes the live systems every night: VM sizes,
+     versions, DHCP leases, port forwards and container counts are filled in automatically, the page is rebuilt and
+     redeployed, and yesterday's copy goes into an archive. If something appears that the drawing doesn't know about
+     (a new VM, stack or port forward), both diagram pages show a "changed since this was drawn" note until it's redrawn.</p>
+  <figure>
+    <a href="assets/network-full.png"><img src="assets/network.png" alt="Network diagram of the homelab: internet, FortiGate firewall, FortiSwitch, Wi-Fi access points, the Hyper-V host and its virtual machines, the services on each, and the isolated test lab." loading="lazy"></a>
+    <figcaption>Sanitised copy: public address, hostnames, host addresses, serial numbers and names are replaced. Click for the full-resolution image.</figcaption>
+  </figure>
+</section>
+
+<section id="principles">
+  <h2>How it's run</h2>
+  <div class="grid2">
+    <div class="card"><h4>Everything in one git repository</h4><p>Every stack, proxy config, script and network change lives in a private repo. Servers get files copied from it; nothing is edited in place.</p></div>
+    <div class="card"><h4>A changelog entry for every change</h4><p>Each change to the lab is committed with a changelog entry saying what changed, where and why. Months later, "why is it like this?" has an answer.</p></div>
+    <div class="card"><h4>No secrets in git</h4><p>Passwords and tokens live in git-ignored <code>.env</code> files on the machines that need them, with a committed <code>.env.example</code> beside each.</p></div>
+    <div class="card"><h4>Back up before you touch it</h4><p>A firewall config backup before any rule change, a save copy before migrating a game server, a safety backup before any world rollback.</p></div>
+    <div class="card"><h4>Ask before the risky stuff</h4><p>Firewall rule changes, deleting VMs or disks, and stopping a game server with players on all need an explicit yes from me first.</p></div>
+    <div class="card"><h4>Check it from the outside</h4><p>A change isn't done until it's verified: from a browser, from an outside checker, or by reading the device back.</p></div>
+  </div>
+</section>
+
+<section id="hardware">
+  <h2>Hardware</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Part</th><th>What it is</th><th>Notes</th></tr>
+    <tr><td>Server</td><td>Dell PowerEdge R730</td><td>2 × Xeon E5-2697A v4 (32 cores, 64 threads), 512 GB DDR4, PERC H730 RAID 5 across SSDs, iDRAC 8 for out-of-band management.</td></tr>
+    <tr><td>Network cards</td><td>Mellanox ConnectX-3 Pro</td><td>One 10 Gb link to the switch carries every VLAN the VMs need, tagged per VM in Hyper-V.</td></tr>
+    <tr><td>Firewall</td><td>Fortinet FortiGate 60F</td><td>Routing between VLANs, NAT, port forwards, geo-blocking, DHCP, local DNS and a DNS filter.</td></tr>
+    <tr><td>Core switch</td><td>Fortinet FortiSwitch 424E-Fiber</td><td>Managed from the FortiGate over FortiLink; 24 SFP + 4 SFP+.</td></tr>
+    <tr><td>Wi-Fi</td><td>2 × Aruba AP-535 (Wi-Fi 6)</td><td>Aruba Instant cluster with a fixed controller address.</td></tr>
+    <tr><td>Edge switches</td><td>2 × Ubiquiti US-8-150W</td><td>Feed one access point and a room of devices; managed by a self-hosted UniFi OS Server.</td></tr>
+  </table></div>
+</section>
+
+<section id="network">
+  <h2>Network and firewall</h2>
+  <p>The design rule is simple: <b>every server VLAN can reach the internet, and nothing else, unless a rule says so.</b>
+     Each explicit exception is narrow: one source, one destination, the ports it needs.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Segment</th><th>What lives there</th><th>Who can reach it</th></tr>
+    <tr><td>Home LAN</td><td>PCs, phones, IoT, the management and VPN VMs</td><td>Admin access to the server VLANs (SSH, a few service ports)</td></tr>
+    <tr><td>Proxy VLAN</td><td>The edge proxy: the only thing that takes web traffic from the internet</td><td>Internet on 80/443; it may only speak HTTP to the two app VLANs</td></tr>
+    <tr><td>Personal VLAN</td><td>Game servers, websites, media, the admin panel</td><td>The proxy (HTTP), game ports from the internet, the LAN for admin</td></tr>
+    <tr><td>Work VLAN</td><td>Helpdesk, RMM, file sharing, monitoring, the phone system</td><td>Only through the proxy, plus a few narrow admin rules</td></tr>
+    <tr><td>Guest Wi-Fi</td><td>Visitors' devices</td><td>Internet only, and only after approval (below)</td></tr>
+    <tr><td>Kids' Wi-Fi × 2</td><td>The kids' tablets and consoles</td><td>An allow-list of sites, plus the LAN Minecraft servers (below)</td></tr>
+    <tr><td>VPN</td><td>WireGuard clients, split tunnel</td><td>The home LAN and server VLANs, leaving as the VPN host</td></tr>
+  </table></div>
+  <ul>
+    <li><b>Inbound game and web ports</b> are port-forwarded with source NAT off, so servers see real player addresses, and they all sit below geo-block deny rules.</li>
+    <li><b>Remote access</b> is WireGuard (wg-easy) on its own small VM, split-tunnelled to the internal networks only; every session is logged.</li>
+    <li><b>APIs, not clicks.</b> The firewall, DNS and Wi-Fi are changed through their APIs or CLIs by scripts in the repo, with a config backup taken first and a written plan with a rollback.</li>
+  </ul>
+</section>
+
+<section id="wifi">
+  <h2>Wi-Fi: guests and kids</h2>
+  <h3>Guest Wi-Fi with approval</h3>
+  <p>Anyone with the password can join the guest network, but they get nothing, not even DNS, until the device is approved:</p>
+  <ol>
+    <li>The admin panel watches the firewall's DHCP leases on the guest VLAN every 15 seconds.</li>
+    <li>A new device becomes a request: a Discord message with <b>Approve</b> and <b>Decline</b> links.</li>
+    <li>Approving (after signing in, with two-factor from outside the house) adds the device's MAC address to a firewall address group for 24 hours; the guest policy only lets that group out.</li>
+    <li>When the 24 hours are up it's removed again, and the device asks next time it renews its lease.</li>
+  </ol>
+  <p>The panel also shows a printable QR code to join, and guests are isolated from each other on the access points.</p>
+  <h3>Kids' networks: default deny</h3>
+  <p>The two kids' networks start from <b>deny everything</b> and allow a researched list: YouTube Kids, Amazon Kids,
+     phone and tablet basics (connectivity checks, time, app stores) and Minecraft sign-in, plus the LAN Minecraft servers. It's enforced twice, without any paid filtering licence:</p>
+  <ul>
+    <li><b>DNS:</b> the firewall is their only DNS server, with a static domain filter: the allowed names, then a final rule blocking <code>*</code>. SafeSearch is forced and every lookup is logged, so missing names are easy to add.</li>
+    <li><b>Firewall:</b> their only internet rule allows HTTP, HTTPS, QUIC and NTP to an address group built from wildcard-FQDN objects, which the firewall fills from the answers it gave. Other DNS servers, DNS-over-TLS and direct IP addresses go nowhere.</li>
+  </ul>
+  <div class="note"><b>The honest caveat</b>Amazon's apps can't be narrowed below a few very broad domains, and the regular YouTube app shares YouTube Kids' back end. The network can only do so much; device-level parental controls do the rest.</div>
+</section>
+
+<section id="vms">
+  <h2>Virtual machines</h2>
+  <p>Linux VMs are built by a PowerShell script from the Ubuntu or Debian cloud image, configured on first boot by cloud-init
+     (hostname, static address, admin user and key, guest tools): one command per VM. The Windows lab VMs are managed with PowerShell Direct.</p>
+  <div class="table-wrap"><table>
+    <tr><th>VM</th><th>Role</th></tr>
+    <tr><td>edge-proxy</td><td>Caddy: TLS and routing for every public website; TLS passthrough for one app that needs it</td></tr>
+    <tr><td>docker-personal</td><td>Game servers, websites, media server, the admin panel and its collectors</td></tr>
+    <tr><td>docker-work</td><td>Helpdesk, RMM, file sharing, monitoring, host metrics and the AI broker</td></tr>
+    <tr><td>pbx</td><td>FreePBX / Asterisk phone system</td></tr>
+    <tr><td>vpn</td><td>WireGuard remote access</td></tr>
+    <tr><td>unifi</td><td>UniFi OS Server for the Ubiquiti switches</td></tr>
+    <tr><td>mgmt</td><td>Orchestration: a repo checkout, its own SSH key, Ansible</td></tr>
+    <tr><td>Lab (9 VMs)</td><td>An isolated Windows domain behind its own pfSense firewall (<a href="#lab">below</a>)</td></tr>
+  </table></div>
+</section>
+
+<section id="edge">
+  <h2>The edge proxy</h2>
+  <p>All public web traffic lands on one small VM running <b>Caddy</b>. It gets a Let's Encrypt certificate per hostname,
+     sets security headers, and routes each name to the right Docker host, where a second, internal Caddy routes to containers.
+     A Caddy build with the layer-4 module passes one application's TLS straight through untouched.</p>
+  <ul>
+    <li>Sites that should only be seen at home answer <b>403</b> to anyone outside the home network and VPN, checked on the proxy by source address.</li>
+    <li>The proxy strips identity headers a client might forge; apps only trust what their own sign-in says.</li>
+    <li>A script deploys the config, validates it and copies the live list of sites to the admin panel, which checks each one every five minutes (answer, certificate days left, backing container).</li>
+  </ul>
+</section>
+
+<section id="games">
+  <h2>Game servers</h2>
+  <p>A small gaming community runs on the personal Docker host:</p>
+  <div class="grid2">
+    <div class="card"><h4>Counter-Strike 1.6 and Source</h4><p>Four servers, two of them GunGame. AMX Mod X and SourceMod log shots, hits and damage for a public stats page; fast downloads over plain HTTP; a join screen that still works in CS 1.6's 2012-era built-in browser.</p></div>
+    <div class="card"><h4>Minecraft × 3</h4><p>A public world and two LAN-only worlds for the kids, with nightly rendered maps in the admin panel (terrain and elevation, biome on hover), built by <a href="https://github.com/netwalker0099/mc-mapper">mc-mapper</a>.</p></div>
+    <div class="card"><h4>Palworld × 3</h4><p>Including one moved from a co-op PC world to a dedicated server: the host's character had to be re-linked to its new player ID, which needed a tool that reads Palworld 1.0's new save format.</p></div>
+    <div class="card"><h4>TeamSpeak</h4><p>Voice, with a limited query account so the admin panel can kick, ban and message.</p></div>
+  </div>
+  <ul>
+    <li><b>A public dashboard</b> shows every server's map, players and performance, refreshed every 15 seconds by a collector container, plus a player stats page built from the game logs (per-player counters for a rolling year, published with a salted hash, never a Steam ID).</li>
+    <li><b>Join notifications</b> go to Discord per server, for everyone or only for "watched" players, and Counter-Strike posts an end-of-map scoreboard.</li>
+    <li><b>Self-healing:</b> Counter-Strike servers restart themselves when they've been up a day and are empty, and a crash ends the container so Docker restarts it (see the <a href="#stories">stories</a> for why that needed fixing).</li>
+  </ul>
+</section>
+
+<section id="panel">
+  <h2>The admin panel</h2>
+  <p>The centre of it all is a custom admin panel: a single Python process using only the standard library (plus two small
+     libraries for passkeys and QR codes), with plain HTML pages that share one design system. It started as a page to kick
+     a player and grew into the lab's front door.</p>
+  <h3>Sign-in and permissions</h3>
+  <ul>
+    <li>Its own accounts with scrypt password hashes, <b>TOTP and passkeys</b> (WebAuthn), a browser trusted for 30 days after a second factor, and sessions you can see and end.</li>
+    <li><b>Two-factor is required</b> for any admin access, and for every sign-in from outside the home network.</li>
+    <li><b>Permissions per section</b> (none / view / edit / admin across about fifteen sections), with Admin, Moderator and Viewer presets or a custom mix, so a friend can see the Minecraft maps and nothing else.</li>
+    <li>Every action lands in a searchable, filterable <b>audit log</b> with who, what, from where and the result.</li>
+  </ul>
+  <h3>What's in it</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Page</th><th>What it does</th></tr>
+    <tr><td>Home</td><td>The landing page: tiles for every site and panel, search with <code>/</code>, live up/down dots. It replaced a separate dashboard app.</td></tr>
+    <tr><td>Servers</td><td>Every game server: players, kick, ban, unban, announce, change map, console over RCON, restart, Discord join hooks.</td></tr>
+    <tr><td>Palworld settings</td><td>Sliders and presets for death penalty, egg incubation, drop and experience rates; Apply saves the world, stops the server, writes the settings and starts it again.</td></tr>
+    <tr><td>Game backups</td><td>Scheduled and on-demand world backups for Minecraft and Palworld, retention by age, count and size, pinning, and one-click rollback with a safety copy first.</td></tr>
+    <tr><td>Minecraft maps</td><td>Rendered maps of every world, with a refresh button and render history.</td></tr>
+    <tr><td>Media</td><td>Compares a friend's shared library with our media server's, with posters, and copies titles across with progress.</td></tr>
+    <tr><td>Guest Wi-Fi</td><td>The join QR code and the device approval list.</td></tr>
+    <tr><td>Systems</td><td>CPU, memory, disks and containers for every machine, read from Beszel without a second sign-in.</td></tr>
+    <tr><td>Network and Diagram</td><td>The two diagrams, rebuilt nightly, with drift notes and a redacted export.</td></tr>
+    <tr><td>Schedule</td><td>Every timed job in the lab (patching, renders, backups, restarts, certificates) on a timeline, with last result and duration.</td></tr>
+    <tr><td>Archive</td><td>Nightly snapshots of the diagrams and map tiles, with retention and night-to-night diffs.</td></tr>
+    <tr><td>Sites</td><td>Every website behind the proxy, its health and certificate, and domain registration expiry.</td></tr>
+  </table></div>
+</section>
+
+<section id="work">
+  <h2>The work stack</h2>
+  <p>The work VLAN runs the tools for a small IT support business, all self-hosted in Docker:</p>
+  <div class="grid2">
+    <div class="card"><h4>Tactical RMM + MeshCentral</h4><p>Remote monitoring and management for client PCs, with a weekly script that fills in each machine's warranty status.</p></div>
+    <div class="card"><h4>Zammad helpdesk</h4><p>Tickets by email and web, with daily database dumps.</p></div>
+    <div class="card"><h4>A support tray app</h4><p>A small Windows app (.NET) that lets a user send a ticket with a screenshot and system details through a relay into the helpdesk, deployed through the RMM.</p></div>
+    <div class="card"><h4>Nextcloud AIO</h4><p>Files, Talk and Office for the business.</p></div>
+    <div class="card"><h4>FreePBX</h4><p>The phone system, on its own Debian VM, admin from the LAN only.</p></div>
+    <div class="card"><h4>Uptime Kuma + Beszel</h4><p>Uptime checks and host metrics (more in <a href="#monitoring">Monitoring</a>).</p></div>
+  </div>
+</section>
+
+<section id="broker">
+  <h2>The AI ticket broker</h2>
+  <p>The most interesting piece: a service that sits <b>between an AI model and the helpdesk and RMM</b>, so the model can help
+     without ever holding the keys. The design starts from "assume the model will try something it shouldn't" and works outward:</p>
+  <ul>
+    <li><b>The broker holds the credentials</b>, not the model. The model asks the broker for things; the broker decides.</li>
+    <li><b>Read-only checks come from a fixed catalogue</b>, only on sites that have been switched on.</li>
+    <li><b>Every change needs a person's approval</b> in the broker's panel (signed in with two-factor), with the exact change shown.</li>
+    <li><b>Hard spending limits</b> per day, per month and per ticket, in both tokens and dollars, and the cost of each ticket is recorded.</li>
+    <li><b>It locks itself every night</b> until someone unlocks it.</li>
+    <li><b>Playbooks written by people</b>: problem playbooks the model can read, one for the tone of client replies, and an escalation playbook checked on every ticket that flags "needs a technician now" or "manager attention".</li>
+    <li>Alerts from the uptime monitor and the RMM arrive as tickets, so the broker triages them like any other.</li>
+  </ul>
+  <p>It's been exercised end to end in the test lab, including a firewall upgrade carried out through a narrow, approval-gated SSH command.</p>
+</section>
+
+<section id="lab">
+  <h2>The test lab</h2>
+  <p>An isolated Hyper-V switch behind its own <b>pfSense</b> firewall holds a small Windows Server 2022 domain (two domain controllers,
+     an application server with a database, and five Windows 11 desktops) that mirrors a typical small-office client. It's where RMM
+     scripts, the support app and the AI broker get tried before they go near anything real. The domain was migrated up from
+     Windows Server 2008 R2, and pfSense has been upgraded through boot environments, so either can be rolled back.</p>
+</section>
+
+<section id="automation">
+  <h2>Automation</h2>
+  <div class="table-wrap"><table>
+    <tr><th>When</th><th>What</th></tr>
+    <tr><td>Every night</td><td><b>OS patching, one VM at a time</b>: security and bug-fix updates and the Docker engine, a reboot only when needed, then a health check per VM (containers back, the proxy answering, phone trunks registered, the VPN up). It skips a VM with players or calls on, a failed check stops the run, and an uptime-monitor maintenance window keeps it from paging anyone.</td></tr>
+    <tr><td>Every night</td><td>World backups, map renders, the diagram re-probe and rebuild (archiving the previous one first).</td></tr>
+    <tr><td>Weekly</td><td>The phone system's own packages and modules, on Sundays.</td></tr>
+    <tr><td>Every hour</td><td>A collector reads every scheduled task, timer and job log in the lab for the Schedule page; domain registration expiry is checked.</td></tr>
+    <tr><td>Every 15 s – 5 min</td><td>Game server status and join notifications, site checks, guest Wi-Fi leases.</td></tr>
+  </table></div>
+  <p>There's also a Discord bot, <a href="https://netwalker0099.github.io/jarvis-bot-guide/">Jarvis</a>, for a gaming guild: raid sign-ups, music and member tracking.</p>
+</section>
+
+<section id="monitoring">
+  <h2>Monitoring and alerting</h2>
+  <ul>
+    <li><b>Uptime Kuma</b> runs over thirty monitors: HTTP and keyword checks for the sites, and <b>push monitors</b> for things that can't be reached from outside, such as LAN game servers, the phone system, the nightly patch run, game backups and domain expiry. Those report in; silence is an alert.</li>
+    <li>Alerts go to a Discord channel and also open a ticket for the AI broker to triage.</li>
+    <li><b>Beszel</b> collects CPU, memory, disk and container metrics from every VM and the host; agents connect out to it, so no inbound ports are opened.</li>
+    <li>Monitors are defined in a file in the repo and applied by a script, including which alerts each one sends.</li>
+  </ul>
+</section>
+
+<section id="backups">
+  <h2>Backups</h2>
+  <p>Game worlds are backed up nightly by the admin panel with a clean save first (Minecraft stops saving while the copy is made,
+     Palworld saves over its API), kept by age, count and size, and can be rolled back in one click, always taking a safety copy of the current world first.
+     Helpdesk databases are dumped daily, and the host runs Veeam. An off-site copy is the next item on the list.</p>
+</section>
+
+<section id="stories">
+  <h2>What broke, and why</h2>
+  <p>The most useful part of running a lab is what it teaches when things go wrong. A few favourites:</p>
+
+  <div class="story"><h4>The power cut</h4>
+    <p>A full power loss was the first real test of the cold-start path. Every VM was set to start with the host and every container to restart, and it all came back with no one logging in.</p>
+    <p class="fix">Lesson: decide the restart path before you need it, then let reality test it.</p></div>
+
+  <div class="story"><h4>The server that crashed and pretended to be up</h4>
+    <p>A Counter-Strike server crashed, but its container still said "Up" for an hour. The game's own launcher script tries to collect a crash report, and with no PID file configured it ran <code>cat</code> with no arguments, which in a container with a terminal attached waits for keyboard input forever.</p>
+    <p class="fix">Fix: start it with <code>-norestart</code> so the launcher hands over to the server directly; a crash now ends the container and Docker restarts it in seconds.</p></div>
+
+  <div class="story"><h4>"Cannot configure network server"</h4>
+    <p>A controller's setup wizard failed on its last step behind two proxies. Every write request got a 403: for an HTTPS upstream, the inner proxy sent its own address as the Host header, and the app's cross-site check saw a mismatch with the browser's Origin.</p>
+    <p class="fix">Fix: pass the original Host through. Found by turning on request logs for one site, briefly.</p></div>
+
+  <div class="story"><h4>16,842 Mbps upload</h4>
+    <p>The speed test reported an impossible upload speed. Its server answers an upload before reading it, the proxies streamed that early answer straight back, and the browser divided the full size by a few milliseconds.</p>
+    <p class="fix">Fix: buffer the upload at the proxy, so the answer can only come after the last byte.</p></div>
+
+  <div class="story"><h4>The health check that stopped patching</h4>
+    <p>A status endpoint used as a health check started needing a login once the app was set up. It failed every minute, which raised false alerts and, worse, stopped the nightly patch run three nights in a row.</p>
+    <p class="fix">Fix: health-check something that never needs a login (the app's device port), and treat "patching hasn't succeeded" as an alert in its own right.</p></div>
+
+  <div class="story"><h4>Monitors that never alerted</h4>
+    <p>Monitors created through the uptime monitor's API didn't get the default notifications the web UI would have added, so one important monitor had been silent all along.</p>
+    <p class="fix">Fix: the setup script now attaches the default alerts to every monitor it creates, and checks existing ones.</p></div>
+
+  <div class="story"><h4>The VLAN that went nowhere</h4>
+    <p>Guest and kids' Wi-Fi worked on one access point but not the other. The second one sat behind a pair of managed switches still configured by a long-gone controller, which dropped every tagged VLAN.</p>
+    <p class="fix">Fix: a new self-hosted UniFi OS Server, the switches adopted, and the VLANs defined, after reading the switch's MAC table to see which VLANs the core switch had ever learned on that port.</p></div>
+
+  <div class="story"><h4>HSTS remembers</h4>
+    <p>A LAN-only console with a self-signed certificate couldn't be opened at all under the main domain: the domain sends HSTS with <code>includeSubDomains</code>, so browsers refuse to let you click past the warning.</p>
+    <p class="fix">Lesson: once you turn that header on, every subdomain needs a real certificate.</p></div>
+</section>
+
+<section id="claude">
+  <h2>Built with Claude Code</h2>
+  <p>Almost all of this was built and is run through <b>Claude Code</b>, Anthropic's coding agent, working on the
+     host with SSH and API access to the lab. A few things make that work well:</p>
+  <ul>
+    <li><b>A project notes file</b> (<code>CLAUDE.md</code>) that's loaded every session: what exists, how to reach it, the working rules, and an ordered to-do list. It's kept current as part of the work.</li>
+    <li><b>Rules written down</b>: back up before firewall changes, ask before risky actions, no secrets in git, changelog with every commit. The agent follows them, and some actions are blocked outright by Claude Code's own permission checks, which is exactly what you want.</li>
+    <li><b>Verification as part of the job</b>: checks from outside, reading devices back, browser screenshots, and testing risky operations on scratch copies before the real thing.</li>
+    <li><b>Reviewing before installing</b>: third-party plugins and repositories are read first, for what they run and what they can access.</li>
+  </ul>
+  <div class="tip"><b>The takeaway</b>An AI operator is most useful with the same things a good junior engineer needs: clear notes, firm rules, a habit of checking its work, and someone who says no to the risky steps.</div>
+</section>
+
+<section id="more">
+  <h2>More to read</h2>
+  <ul>
+    <li><a href="https://github.com/netwalker0099/mc-mapper">mc-mapper</a>: the Minecraft map renderer used by the admin panel (open source).</li>
+    <li><a href="https://netwalker0099.github.io/jarvis-bot-guide/">Jarvis-Bot guide</a>: the Discord bot for raid sign-ups, music and member tracking.</li>
+  </ul>
+</section>
+
+<footer>Homelab guide · Hardware and software names are their owners' trademarks. Network diagram style after Goblinmine/homelab-diagram (MIT); icons from homarr-labs/dashboard-icons.</footer>
+</main>
+</div>
+<button class="theme" id="theme" type="button" aria-label="Toggle light or dark theme">◐ Theme</button>
+<script>
+  (function () {
+    var root = document.documentElement, key = 'homelab-guide-theme';
+    try { var saved = localStorage.getItem(key); if (saved) root.setAttribute('data-theme', saved); } catch (e) {}
+    document.getElementById('theme').addEventListener('click', function () {
+      var dark = root.getAttribute('data-theme') === 'dark' ||
+        (!root.getAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      var next = dark ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      try { localStorage.setItem(key, next); } catch (e) {}
+    });
+  })();
+</script>
+</body>
+</html>
