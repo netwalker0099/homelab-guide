@@ -76,6 +76,10 @@
   figure { margin: 16px 0; }
   figure img { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); background: #0d1117; display: block; }
   figcaption { color: var(--muted); font-size: .88rem; margin-top: 6px; }
+  .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; margin: 18px 0; }
+  .shots figure { margin: 0; }
+  .shots img { background: #161616; }
+  .shotnote { color: var(--muted); font-size: .88rem; }
   .story { border-left: 3px solid var(--line); padding: 2px 0 2px 14px; margin: 18px 0; }
   .story h4 { margin: 0 0 4px; }
   .story p { margin: 4px 0; }
@@ -141,6 +145,7 @@
   <div class="chips">
     <a class="chip" href="#diagram">See the diagram</a>
     <a class="chip" href="#panel">The admin panel</a>
+    <a class="chip" href="#shots">Screenshots</a>
     <a class="chip" href="#broker">AI with guardrails</a>
     <a class="chip" href="#stories">War stories</a>
   </div>
@@ -223,6 +228,9 @@
     <li>When the 24 hours are up it's removed again, and the device asks next time it renews its lease.</li>
   </ol>
   <p>The panel also shows a printable QR code to join, and guests are isolated from each other on the access points.</p>
+  <div class="shots">
+    <figure><a href="assets/screens/guest-wifi.png"><img src="assets/screens/guest-wifi.png" alt="Guest Wi-Fi page with a QR code, the network name and password, and the three steps to get online." width="1440" height="900" loading="lazy"></a><figcaption>The guest join page: a QR code to print or show full screen. (A placeholder network and password are shown here.)</figcaption></figure>
+  </div>
   <h3>Kids' networks: default deny</h3>
   <p>The two kids' networks start from <b>deny everything</b> and allow a researched list: YouTube Kids, Amazon Kids,
      phone and tablet basics (connectivity checks, time, app stores) and Minecraft sign-in, plus the LAN Minecraft servers. It's enforced twice, without any paid filtering licence:</p>
@@ -271,6 +279,10 @@
     <div class="card"><h4>Palworld × 3</h4><p>Including one moved from a co-op PC world to a dedicated server: the host's character had to be re-linked to its new player ID, which needed a tool that reads Palworld 1.0's new save format.</p></div>
     <div class="card"><h4>TeamSpeak</h4><p>Voice, with a limited query account so the admin panel can kick, ban and message.</p></div>
   </div>
+  <div class="shots">
+    <figure><a href="assets/screens/dashboard.png"><img src="assets/screens/dashboard.png" alt="Public game server dashboard with a card per server showing players, map, kills and performance." width="1440" height="900" loading="lazy"></a><figcaption>The public status dashboard: every server's map, players, performance and records, refreshed every 15 seconds.</figcaption></figure>
+    <figure><a href="assets/screens/player-stats.png"><img src="assets/screens/player-stats.png" alt="Player statistics page with leaderboard cards and a table of kills, deaths, accuracy and more." width="1440" height="900" loading="lazy"></a><figcaption>Player stats built from the game logs: leaderboards and a sortable table for a rolling year.</figcaption></figure>
+  </div>
   <ul>
     <li><b>A public dashboard</b> shows every server's map, players and performance, refreshed every 15 seconds by a collector container, plus a player stats page built from the game logs (per-player counters for a rolling year, published with a salted hash, never a Steam ID).</li>
     <li><b>Join notifications</b> go to Discord per server, for everyone or only for "watched" players, and Counter-Strike posts an end-of-map scoreboard.</li>
@@ -306,6 +318,19 @@
     <tr><td>Archive</td><td>Nightly snapshots of the diagrams and map tiles, with retention and night-to-night diffs.</td></tr>
     <tr><td>Sites</td><td>Every website behind the proxy, its health and certificate, and domain registration expiry.</td></tr>
   </table></div>
+  <h3 id="shots">A look around</h3>
+  <p class="shotnote">Screenshots of the live panel, signed in with a read-only account. Hostnames show as example.com, host addresses as <code>.x</code> and players as numbers.</p>
+  <div class="shots">
+    <figure><a href="assets/screens/home.png"><img src="assets/screens/home.png" alt="Home page with tiles for websites, media, the IT sandbox tools and network devices." width="1440" height="900" loading="lazy"></a><figcaption>Home: every site and panel as a tile, grouped, with live status dots and search.</figcaption></figure>
+    <figure><a href="assets/screens/servers.png"><img src="assets/screens/servers.png" alt="Game servers page with cards for each Counter-Strike server showing players, map, FPS, CPU and memory." width="1440" height="900" loading="lazy"></a><figcaption>Servers: live state of all eleven game servers, with kick, ban, map change and console under Server actions.</figcaption></figure>
+    <figure><a href="assets/screens/palworld-settings.png"><img src="assets/screens/palworld-settings.png" alt="Palworld settings page with death penalty options and sliders for egg incubation, capture chance and spawn rates." width="1440" height="900" loading="lazy"></a><figcaption>Palworld settings: sliders and switches instead of editing an INI file by hand.</figcaption></figure>
+    <figure><a href="assets/screens/game-backups.png"><img src="assets/screens/game-backups.png" alt="Game backups page listing backups for a Minecraft world with schedule and retention settings." width="1440" height="900" loading="lazy"></a><figcaption>Game backups: schedule, retention and one-click rollback per world.</figcaption></figure>
+    <figure><a href="assets/screens/minecraft-map.png"><img src="assets/screens/minecraft-map.png" alt="Rendered top-down Minecraft world map with terrain colours and a spawn marker." width="1440" height="900" loading="lazy"></a><figcaption>Minecraft maps rendered nightly from the world files, with coordinates and biome under the mouse.</figcaption></figure>
+    <figure><a href="assets/screens/systems.png"><img src="assets/screens/systems.png" alt="Systems page with CPU, memory and disk bars for the Hyper-V host and each virtual machine." width="1440" height="900" loading="lazy"></a><figcaption>Systems: CPU, memory and disks for the host and every VM, from Beszel.</figcaption></figure>
+    <figure><a href="assets/screens/schedule.png"><img src="assets/screens/schedule.png" alt="Schedule page with a timeline of nightly jobs grouped into renders, patching, restarts, backups and certificates." width="1440" height="900" loading="lazy"></a><figcaption>Schedule: every timed job in the lab on one night-time timeline, with last result and duration.</figcaption></figure>
+    <figure><a href="assets/screens/sites.png"><img src="assets/screens/sites.png" alt="Sites page with a domains table and a list of websites with access level, backend, response and certificate days." width="1440" height="900" loading="lazy"></a><figcaption>Sites: every website behind the edge proxy, who can reach it, its answer and certificate, plus domain expiry.</figcaption></figure>
+    <figure><a href="assets/screens/archive.png"><img src="assets/screens/archive.png" alt="Archive page listing nightly diagram snapshots with change tags." width="1440" height="900" loading="lazy"></a><figcaption>Archive: a snapshot of both diagrams every night, with what changed since the night before.</figcaption></figure>
+  </div>
 </section>
 
 <section id="work">
