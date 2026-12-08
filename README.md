@@ -1,8 +1,8 @@
 # Homelab guide
 
-A tour of my homelab: one Hyper-V host running a segmented network's services, game servers, a small
-IT business's helpdesk and RMM stack, an AI ticket broker with human approval for every change, and a
-custom admin panel, plus the lessons learned running it with Claude Code.
+A tour of my homelab: one Hyper-V host running a segmented network's services, game servers, a
+work-style IT sandbox (helpdesk and RMM, for learning only), an experimental AI ticket broker with human
+approval for every change, and a custom admin panel, plus the lessons learned running it with Claude Code.
 
 **Read it here: https://netwalker0099.github.io/homelab-guide/**
 

@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Homelab Guide</title>
-<meta name="description" content="How one Hyper-V host runs a segmented network, game servers, a helpdesk and RMM stack, an AI ticket broker and a custom admin panel, and what broke along the way.">
+<meta name="description" content="How one Hyper-V host runs a segmented network, game servers, a practice helpdesk and RMM sandbox, an experimental AI ticket broker and a custom admin panel, and what broke along the way.">
 <meta property="og:title" content="Homelab Guide: one host, twelve VLANs, a lot of automation">
-<meta property="og:description" content="A tour of a homelab built and run with Claude Code: network design, game servers, a custom admin panel, a work stack with an AI ticket broker, and the lessons learned.">
+<meta property="og:description" content="A tour of a homelab built and run with Claude Code: network design, game servers, a custom admin panel, a work-style IT sandbox with an experimental AI ticket broker, and the lessons learned.">
 <meta property="og:image" content="https://netwalker0099.github.io/homelab-guide/assets/network-linkedin.png">
 <style>
   :root {
@@ -113,7 +113,7 @@
     <h4>What runs on it</h4>
     <a href="#games">Game servers</a>
     <a href="#panel">The admin panel</a>
-    <a href="#work">The work stack</a>
+    <a href="#work">The IT sandbox</a>
     <a href="#broker">The AI ticket broker</a>
     <a href="#lab">The test lab</a>
     <h4>Operations</h4>
@@ -131,8 +131,9 @@
 <header class="hero">
   <h1>One host, twelve VLANs, <span>a lot of automation</span></h1>
   <p>This is a tour of my homelab: a single Hyper-V server that runs a segmented home network's services, a
-     community of game servers, a small IT business's helpdesk and remote-management stack, an AI assistant that
-     drafts ticket replies but can't change anything without a human's approval, and a custom admin panel that ties
+     community of game servers, a sandbox that recreates a work-style IT environment (helpdesk, remote management,
+     file sharing) purely for learning, an experimental AI assistant that drafts ticket replies but can't change
+     anything without a human's approval, and a custom admin panel that ties
      it all together.</p>
   <p>It was rebuilt from a sprawl of eighteen ad-hoc VMs into a handful of purpose-built ones, and it has been run
      since then with <a href="#claude">Claude Code</a> as the operator: every change made through it, written down,
@@ -199,7 +200,7 @@
     <tr><td>Home LAN</td><td>PCs, phones, IoT, the management and VPN VMs</td><td>Admin access to the server VLANs (SSH, a few service ports)</td></tr>
     <tr><td>Proxy VLAN</td><td>The edge proxy: the only thing that takes web traffic from the internet</td><td>Internet on 80/443; it may only speak HTTP to the two app VLANs</td></tr>
     <tr><td>Personal VLAN</td><td>Game servers, websites, media, the admin panel</td><td>The proxy (HTTP), game ports from the internet, the LAN for admin</td></tr>
-    <tr><td>Work VLAN</td><td>Helpdesk, RMM, file sharing, monitoring, the phone system</td><td>Only through the proxy, plus a few narrow admin rules</td></tr>
+    <tr><td>Work-style VLAN</td><td>The IT sandbox: helpdesk, RMM, file sharing, monitoring, a phone system</td><td>Only through the proxy, plus a few narrow admin rules</td></tr>
     <tr><td>Guest Wi-Fi</td><td>Visitors' devices</td><td>Internet only, and only after approval (below)</td></tr>
     <tr><td>Kids' Wi-Fi × 2</td><td>The kids' tablets and consoles</td><td>An allow-list of sites, plus the LAN Minecraft servers (below)</td></tr>
     <tr><td>VPN</td><td>WireGuard clients, split tunnel</td><td>The home LAN and server VLANs, leaving as the VPN host</td></tr>
@@ -240,7 +241,7 @@
     <tr><th>VM</th><th>Role</th></tr>
     <tr><td>edge-proxy</td><td>Caddy: TLS and routing for every public website; TLS passthrough for one app that needs it</td></tr>
     <tr><td>docker-personal</td><td>Game servers, websites, media server, the admin panel and its collectors</td></tr>
-    <tr><td>docker-work</td><td>Helpdesk, RMM, file sharing, monitoring, host metrics and the AI broker</td></tr>
+    <tr><td>docker-work</td><td>The IT sandbox: helpdesk, RMM, file sharing, monitoring, host metrics and the AI broker experiment</td></tr>
     <tr><td>pbx</td><td>FreePBX / Asterisk phone system</td></tr>
     <tr><td>vpn</td><td>WireGuard remote access</td></tr>
     <tr><td>unifi</td><td>UniFi OS Server for the Ubiquiti switches</td></tr>
@@ -308,13 +309,15 @@
 </section>
 
 <section id="work">
-  <h2>The work stack</h2>
-  <p>The work VLAN runs the tools for a small IT support business, all self-hosted in Docker:</p>
+  <h2>The IT sandbox</h2>
+  <p>One VLAN is a sandbox that recreates the kind of tooling a work IT environment uses, so I can learn how these products
+     fit together, break them and rebuild them. It's experimentation only: it serves no customers and isn't a business. All of it
+     is self-hosted in Docker:</p>
   <div class="grid2">
-    <div class="card"><h4>Tactical RMM + MeshCentral</h4><p>Remote monitoring and management for client PCs, with a weekly script that fills in each machine's warranty status.</p></div>
-    <div class="card"><h4>Zammad helpdesk</h4><p>Tickets by email and web, with daily database dumps.</p></div>
+    <div class="card"><h4>Tactical RMM + MeshCentral</h4><p>Remote monitoring and management for the test lab's Windows machines, with a weekly script that fills in each machine's warranty status.</p></div>
+    <div class="card"><h4>Zammad helpdesk</h4><p>Tickets by email and web, with daily database dumps, worked with test tickets.</p></div>
     <div class="card"><h4>A support tray app</h4><p>A small Windows app (.NET) that lets a user send a ticket with a screenshot and system details through a relay into the helpdesk, deployed through the RMM.</p></div>
-    <div class="card"><h4>Nextcloud AIO</h4><p>Files, Talk and Office for the business.</p></div>
+    <div class="card"><h4>Nextcloud AIO</h4><p>Files, Talk and Office, to learn how the all-in-one deployment behaves.</p></div>
     <div class="card"><h4>FreePBX</h4><p>The phone system, on its own Debian VM, admin from the LAN only.</p></div>
     <div class="card"><h4>Uptime Kuma + Beszel</h4><p>Uptime checks and host metrics (more in <a href="#monitoring">Monitoring</a>).</p></div>
   </div>
@@ -322,7 +325,7 @@
 
 <section id="broker">
   <h2>The AI ticket broker</h2>
-  <p>The most interesting piece: a service that sits <b>between an AI model and the helpdesk and RMM</b>, so the model can help
+  <p>The most interesting experiment: a service that sits <b>between an AI model and the helpdesk and RMM</b>, so the model can help
      without ever holding the keys. The design starts from "assume the model will try something it shouldn't" and works outward:</p>
   <ul>
     <li><b>The broker holds the credentials</b>, not the model. The model asks the broker for things; the broker decides.</li>
@@ -330,16 +333,16 @@
     <li><b>Every change needs a person's approval</b> in the broker's panel (signed in with two-factor), with the exact change shown.</li>
     <li><b>Hard spending limits</b> per day, per month and per ticket, in both tokens and dollars, and the cost of each ticket is recorded.</li>
     <li><b>It locks itself every night</b> until someone unlocks it.</li>
-    <li><b>Playbooks written by people</b>: problem playbooks the model can read, one for the tone of client replies, and an escalation playbook checked on every ticket that flags "needs a technician now" or "manager attention".</li>
+    <li><b>Playbooks written by people</b>: problem playbooks the model can read, one for the tone of draft replies, and an escalation playbook checked on every ticket that flags "needs a technician now" or "manager attention".</li>
     <li>Alerts from the uptime monitor and the RMM arrive as tickets, so the broker triages them like any other.</li>
   </ul>
-  <p>It's been exercised end to end in the test lab, including a firewall upgrade carried out through a narrow, approval-gated SSH command.</p>
+  <p>It works on test tickets only, and it's been exercised end to end in the test lab, including a firewall upgrade carried out through a narrow, approval-gated SSH command.</p>
 </section>
 
 <section id="lab">
   <h2>The test lab</h2>
   <p>An isolated Hyper-V switch behind its own <b>pfSense</b> firewall holds a small Windows Server 2022 domain (two domain controllers,
-     an application server with a database, and five Windows 11 desktops) that mirrors a typical small-office client. It's where RMM
+     an application server with a database, and five Windows 11 desktops) that mirrors a typical small office. It's where RMM
      scripts, the support app and the AI broker get tried before they go near anything real. The domain was migrated up from
      Windows Server 2008 R2, and pfSense has been upgraded through boot environments, so either can be rolled back.</p>
 </section>
